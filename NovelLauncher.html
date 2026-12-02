@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOVEL ARCHIVE - Steam Style Novel Game Launcher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        steam: {
+                            darkest: '#0e1116',
+                            dark: '#171a21',
+                            base: '#1b2838',
+                            light: '#2a475e',
+                            accent: '#66c0f4',
+                            accentHover: '#1999ff',
+                            green: '#5ba32b',
+                            greenHover: '#75c93b',
+                            doujin: '#c084fc',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1f2f42 0%, #121720 45%, #0d1016 100%);
+            min-height: 100vh;
+            color: #c7d5e0;
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0e1116;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a475e;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #66c0f4;
+        }
+
+        /* カードホバーアニメーション・Steam風光沢エフェクト */
+        .game-card {
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+        .game-card:hover {
+            transform: translateY(-5px) scale(1.015);
+            box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(102, 192, 244, 0.45);
+            z-index: 10;
+        }
+        .game-card.dragging {
+            opacity: 0.45;
+            transform: scale(0.96);
+        }
+        .game-card.drag-over-reorder {
+            box-shadow: 0 0 0 3px #66c0f4, 0 10px 25px rgba(102, 192, 244, 0.35);
+        }
+        .game-card.drag-over-file {
+            box-shadow: 0 0 0 3px #5ba32b, 0 0 25px rgba(91, 163, 43, 0.5);
+        }
+
+        /* Steam風の斜め光沢エフェクト */
+        .card-sheen {
+            background: linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 45%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+        .game-card:hover .card-sheen {
+            opacity: 1;
+        }
+
+        /* 同人カード背景の微細なグリッドパターン */
+        .doujin-backdrop {
+            background-color: #131822;
+            background-image: radial-gradient(rgba(192, 132, 252, 0.14) 1px, transparent 1px);
+            background-size: 12px 12px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-steam-accent selection:text-steam-darkest">
+
+    <!-- ==================== トップナビゲーション / ヘッダー ==================== -->
+    <header class="sticky top-0 z-30 bg-steam-dark/95 backdrop-blur-md border-b border-white/10 shadow-lg">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- ロゴ＆タイトル -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-steam-accent to-blue-600 flex items-center justify-center shadow-md shadow-sky-500/20 text-steam-darkest font-extrabold text-lg">
+                    VN
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-white font-bold text-lg tracking-tight leading-none">NOVEL ARCHIVE</h1>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-steam-light/60 text-steam-accent border border-steam-accent/20">Library</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">ローカルPC ノベルゲーム統合ランチャー</p>
+                </div>
+            </div>
+
+            <!-- 右側コントロール：サーバー状態・データ管理・新規追加 -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <!-- ローカル仲介サーバー接続ステータス -->
+                <button id="btn-server-status" onclick="checkServerConnection(true)" title="クリックで仲介サーバーと再同期 (http://127.0.0.1:8765)"
+                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-steam-darkest/90 border border-white/10 hover:border-white/25 transition text-xs cursor-pointer">
+                    <span id="server-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="server-text" class="text-slate-300 font-medium">ローカルモード</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </button>
+
+                <!-- JSON エクスポート / インポート -->
+                <div class="flex items-center rounded-lg bg-steam-base/80 border border-white/10 p-0.5">
+                    <button onclick="exportData()" title="登録データをJSONファイルとしてバックアップ"
+                        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-steam-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        <span class="hidden md:inline">エクスポート</span>
+                    </button>
+                    <div class="w-px h-4 bg-white/10"></div>
+                    <button onclick="document.getElementById('import-file-input').click()" title="JSONバックアップファイルから復元"
+                        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <span class="hidden md:inline">インポート</span>
+                    </button>
+                    <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" onchange="importData(event)">
+                </div>
+
+                <!-- 新規ゲーム登録ボタン -->
+                <button onclick="openEditModal()"
+                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-steam-accent to-sky-500 hover:from-sky-400 hover:to-blue-500 text-steam-darkest font-bold text-xs sm:text-sm shadow-md shadow-sky-500/20 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>ゲーム登録</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== フィルター＆ソート ツールバー ==================== -->
+    <section class="max-w-[1600px] mx-auto px-4 sm:px-6 pt-5 pb-3">
+        <div class="bg-steam-dark/80 border border-white/10 rounded-xl p-3.5 shadow-xl backdrop-blur-sm space-y-3">
+            <!-- 上段：区分タブ ＋ リアルタイム検索 -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <!-- 区分フィルタータブ（すべて / 商業 / 同人） -->
+                <div class="flex items-center gap-1.5 bg-steam-darkest/90 p-1 rounded-lg border border-white/5 self-start">
+                    <button onclick="setCategoryFilter('all')" data-cat-tab="all"
+                        class="cat-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 bg-steam-light text-white shadow cursor-pointer">
+                        <span>すべて</span>
+                        <span id="count-all" class="px-1.5 py-0.2 rounded-full text-[10px] bg-black/40 text-steam-accent">0</span>
+                    </button>
+                    <button onclick="setCategoryFilter('commercial')" data-cat-tab="commercial"
+                        class="cat-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white cursor-pointer">
+                        <span class="w-2 h-2 rounded-sm bg-sky-400"></span>
+                        <span>商業</span>
+                        <span id="count-commercial" class="px-1.5 py-0.2 rounded-full text-[10px] bg-black/40 text-slate-300">0</span>
+                    </button>
+                    <button onclick="setCategoryFilter('doujin')" data-cat-tab="doujin"
+                        class="cat-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white cursor-pointer">
+                        <span class="w-2 h-2 rounded-sm bg-purple-400"></span>
+                        <span>同人</span>
+                        <span id="count-doujin" class="px-1.5 py-0.2 rounded-full text-[10px] bg-black/40 text-slate-300">0</span>
+                    </button>
+                </div>
+
+                <!-- 検索バー -->
+                <div class="relative flex-1 max-w-md">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" id="search-input" oninput="handleFilterChange()"
+                        placeholder="タイトル・ブランド・サークル名で検索..."
+                        class="w-full pl-9 pr-8 py-2 rounded-lg bg-steam-darkest border border-white/10 focus:border-steam-accent focus:outline-none text-sm text-white placeholder-slate-500 transition">
+                    <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下段：詳細絞り込み（プレイ状況・ブランド）＆ 並べ替え -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/5 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- プレイ状況フィルター -->
+                    <div class="flex items-center gap-1.5">
+                        <label for="filter-status" class="text-slate-400 font-medium">状況:</label>
+                        <select id="filter-status" onchange="handleFilterChange()"
+                            class="bg-steam-darkest border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 focus:border-steam-accent focus:outline-none cursor-pointer">
+                            <option value="all">すべて</option>
+                            <option value="unplayed">未プレイ</option>
+                            <option value="playing">攻略中</option>
+                            <option value="completed">クリア済み</option>
+                        </select>
+                    </div>
+
+                    <!-- メーカー・サークルフィルター -->
+                    <div class="flex items-center gap-1.5">
+                        <label for="filter-maker" class="text-slate-400 font-medium">ブランド/サークル:</label>
+                        <select id="filter-maker" onchange="handleFilterChange()"
+                            class="bg-steam-darkest border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 focus:border-steam-accent focus:outline-none max-w-[200px] cursor-pointer">
+                            <option value="all">すべて</option>
+                        </select>
+                    </div>
+
+                    <!-- フィルターリセット -->
+                    <button id="btn-reset-filters" onclick="resetFilters()" class="hidden px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-steam-accent transition cursor-pointer">
+                        条件クリア
+                    </button>
+                </div>
+
+                <!-- ソート選択 ＆ ヒント -->
+                <div class="flex items-center gap-3 ml-auto">
+                    <span id="dnd-hint" class="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400">
+                        <svg class="w-3.5 h-3.5 text-steam-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        パス貼付(Ctrl+V)やファイルD&Dで即登録 / カードへ画像D&Dでカバー変更
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <label for="sort-select" class="text-slate-400 font-medium">並べ替え:</label>
+                        <select id="sort-select" onchange="handleSortChange()"
+                            class="bg-steam-darkest border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-200 focus:border-steam-accent focus:outline-none cursor-pointer">
+                            <option value="custom">カスタム順 (D&D並び替え)</option>
+                            <option value="lastPlayed">最終プレイ日時順</option>
+                            <option value="playCount">起動回数順</option>
+                            <option value="rating">お気に入り度順</option>
+                            <option value="createdAt">登録日時順 (新しい順)</option>
+                            <option value="title">タイトル順</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== メイン：ゲームライブラリグリッド ==================== -->
+    <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4 pb-16">
+        <!-- グリッドコンテナ -->
+        <div id="game-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4 sm:gap-5">
+            <!-- JSによってカードが動的生成されます -->
+        </div>
+
+        <!-- 0件表示（エンプティステート） -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center py-20 px-4 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-steam-base/60 border border-white/10 flex items-center justify-center mb-4 text-slate-400">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                </svg>
+            </div>
+            <h3 class="text-white font-bold text-lg">該当するゲームが見つかりません</h3>
+            <p class="text-slate-400 text-sm mt-1 max-w-md">検索条件やフィルターを変更するか、右上の「ゲーム登録」ボタンから新しいノベルゲームを追加してください。</p>
+            <button onclick="openEditModal()" class="mt-5 px-4 py-2 rounded-lg bg-steam-accent text-steam-darkest font-bold text-sm hover:bg-sky-400 transition cursor-pointer">
+                ＋ 新規ゲームを登録する
+            </button>
+        </div>
+    </main>
+
+    <!-- ==================== 登録・編集モーダル ==================== -->
+    <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-steam-dark border border-white/15 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden my-auto">
+            <!-- モーダルヘッダー -->
+            <div class="px-5 py-4 bg-steam-darkest/80 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-6 rounded-full bg-steam-accent"></span>
+                    <h2 id="modal-title" class="text-white font-bold text-base sm:text-lg">ゲーム情報の編集</h2>
+                </div>
+                <button onclick="closeEditModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- モーダルボディ -->
+            <form id="game-form" onsubmit="saveGameForm(event)" class="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="field-id">
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <!-- 左カラム：ジャケット画像プレビュー＆D&D/貼り付けエリア -->
+                    <div class="md:col-span-5 flex flex-col gap-2.5">
+                        <label class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                            <span>ジャケット画像</span>
+                            <span class="text-[11px] font-normal text-steam-accent">D&D / Ctrl+V 対応</span>
+                        </label>
+
+                        <!-- プレビュー枠（実際のカードと同じ商業/同人レイアウトをリアルタイム再現） -->
+                        <div id="modal-image-dropzone" onclick="document.getElementById('modal-file-input').click()"
+                            class="relative aspect-[2/3] w-full max-w-[230px] mx-auto rounded-xl border-2 border-dashed border-white/20 hover:border-steam-accent bg-steam-darkest overflow-hidden cursor-pointer group transition flex items-center justify-center">
+                            
+                            <!-- 商業プレビュー表示 -->
+                            <img id="preview-img-commercial" src="" alt="Preview" class="hidden w-full h-full object-cover">
+
+                            <!-- 同人プレビュー表示（約80%縮小＆フレーム枠） -->
+                            <div id="preview-wrapper-doujin" class="hidden w-full h-full doujin-backdrop flex items-center justify-center p-4">
+                                <div class="w-[82%] max-h-[82%] rounded-md border border-white/20 bg-black/50 shadow-lg overflow-hidden flex items-center justify-center">
+                                    <img id="preview-img-doujin" src="" alt="Preview" class="w-full h-full object-contain">
+                                </div>
+                            </div>
+
+                            <!-- 画像未設定時のプレースホルダー -->
+                            <div id="preview-placeholder" class="text-center p-4 space-y-2">
+                                <svg class="w-10 h-10 mx-auto text-slate-500 group-hover:text-steam-accent transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                </svg>
+                                <p class="text-xs text-slate-400 leading-relaxed">
+                                    クリックして画像選択<br>
+                                    ドラッグ＆ドロップ<br>
+                                    または <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px] text-white">Ctrl+V</kbd> で貼付
+                                </p>
+                            </div>
+
+                            <!-- ホバーオーバーレイ -->
+                            <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                <span class="px-3 py-1.5 rounded-lg bg-steam-accent text-steam-darkest font-bold text-xs shadow">
+                                    画像を変更 / 貼付
+                                </span>
+                            </div>
+                        </div>
+
+                        <input type="file" id="modal-file-input" accept="image/*" class="hidden" onchange="handleModalFileSelect(event)">
+
+                        <!-- 画像URL直接入力 / クリア -->
+                        <div class="flex gap-1.5">
+                            <input type="text" id="field-image-url" oninput="handleImageUrlInput(this.value)"
+                                placeholder="画像URLまたはBase64..."
+                                class="flex-1 bg-steam-darkest border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:border-steam-accent focus:outline-none">
+                            <button type="button" onclick="clearModalImage()" title="画像をクリア"
+                                class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs transition cursor-pointer">
+                                クリア
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 右カラム：メタデータ入力 -->
+                    <div class="md:col-span-7 space-y-4">
+                        <!-- 区分ワンクリック切り替え（商業 / 同人） -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">区分（カード表示スタイル連動）</label>
+                            <div class="grid grid-cols-2 gap-2 p-1 bg-steam-darkest rounded-xl border border-white/10">
+                                <button type="button" id="btn-cat-commercial" onclick="setFormCategory('commercial')"
+                                    class="py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition bg-sky-500/20 text-sky-300 border border-sky-400/50 cursor-pointer">
+                                    <span class="w-2.5 h-3.5 rounded-[2px] bg-sky-400 inline-block"></span>
+                                    <span>商業（縦長フル表示）</span>
+                                </button>
+                                <button type="button" id="btn-cat-doujin" onclick="setFormCategory('doujin')"
+                                    class="py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition text-slate-400 hover:text-white border border-transparent cursor-pointer">
+                                    <span class="w-3 h-2.5 rounded-[2px] border border-purple-400 bg-purple-400/30 inline-block"></span>
+                                    <span>同人（80%枠内表示）</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- タイトル -->
+                        <div>
+                            <label for="field-title" class="block text-xs font-bold text-slate-300 mb-1">タイトル <span class="text-red-400">*</span></label>
+                            <input type="text" id="field-title" required placeholder="例: サクラノ詩 -櫻の森の上を舞う-"
+                                class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-steam-accent focus:outline-none">
+                        </div>
+
+                        <!-- メーカー・サークル名（datalistサジェスト付き） -->
+                        <div>
+                            <label for="field-maker" class="block text-xs font-bold text-slate-300 mb-1">メーカー / サークル名</label>
+                            <input type="text" id="field-maker" list="maker-suggestions" placeholder="選択または新規入力..."
+                                class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-steam-accent focus:outline-none">
+                            <datalist id="maker-suggestions"></datalist>
+                        </div>
+
+                        <!-- 実行ファイルパス (.exe) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="field-exe" class="block text-xs font-bold text-slate-300">実行ファイル (.exe) フルパス</label>
+                                <span class="text-[10px] text-steam-accent">貼付で作業Dir・タイトル自動推測</span>
+                            </div>
+                            <input type="text" id="field-exe" oninput="handleExePathInput(this.value)" placeholder="例: &quot;D:\Games\Brand\Game\Game.exe&quot; (コピペ可)"
+                                class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:border-steam-accent focus:outline-none">
+                        </div>
+
+                        <!-- 起動引数 ＆ 作業ディレクトリ -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="field-args" class="block text-xs font-bold text-slate-300 mb-1">起動引数 (任意)</label>
+                                <input type="text" id="field-args" placeholder="例: --windowed"
+                                    class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-200 focus:border-steam-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label for="field-workdir" class="block text-xs font-bold text-slate-300 mb-1">作業ディレクトリ (空欄時は自動)</label>
+                                <input type="text" id="field-workdir" placeholder="例: D:\Games\Brand\Game"
+                                    class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-200 focus:border-steam-accent focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- プレイ状況 ＆ お気に入り度 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label for="field-status" class="block text-xs font-bold text-slate-300 mb-1">プレイ状況</label>
+                                <select id="field-status"
+                                    class="w-full bg-steam-darkest border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-steam-accent focus:outline-none">
+                                    <option value="unplayed">未プレイ</option>
+                                    <option value="playing">攻略中</option>
+                                    <option value="completed">クリア済み</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1">お気に入り度</label>
+                                <div id="star-rating-input" class="flex items-center gap-1 h-[34px] px-2 bg-steam-darkest border border-white/10 rounded-lg">
+                                    <!-- JSで星1〜5ボタン生成 -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 統計情報（起動回数・最終プレイ日時・登録日時） -->
+                        <div id="stats-section" class="p-3 rounded-xl bg-steam-darkest/70 border border-white/5 grid grid-cols-3 gap-2 text-center">
+                            <div>
+                                <div class="text-[10px] text-slate-400">起動回数</div>
+                                <div class="flex items-center justify-center gap-1 mt-0.5">
+                                    <input type="number" id="field-playcount" min="0" value="0"
+                                        class="w-14 text-center bg-black/40 border border-white/10 rounded px-1 py-0.5 text-xs font-bold text-steam-accent">
+                                    <span class="text-[11px] text-slate-400">回</span>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400">最終プレイ</div>
+                                <div id="display-last-played" class="text-xs font-semibold text-slate-200 mt-1">-</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400">登録日</div>
+                                <div id="display-created-at" class="text-xs font-semibold text-slate-200 mt-1">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- モーダルフッターアクション -->
+                <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+                    <button type="button" id="btn-delete-game" onclick="requestDeleteCurrentGame()"
+                        class="hidden px-3.5 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-xs font-bold transition cursor-pointer">
+                        このゲームを削除
+                    </button>
+                    <div class="flex flex-wrap items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeEditModal()"
+                            class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold transition cursor-pointer">
+                            キャンセル
+                        </button>
+                        <button type="button" id="btn-save-and-next" onclick="saveGameForm(event, true)"
+                            class="px-4 py-2 rounded-lg bg-steam-light/80 hover:bg-steam-light text-steam-accent border border-steam-accent/30 text-xs font-bold transition cursor-pointer">
+                            保存して次を登録
+                        </button>
+                        <button type="submit"
+                            class="px-5 py-2 rounded-lg bg-gradient-to-r from-steam-accent to-sky-500 hover:from-sky-400 hover:to-blue-500 text-steam-darkest text-xs font-extrabold shadow-lg shadow-sky-500/20 transition cursor-pointer">
+                            保存する
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 画面全体ドラッグ＆ドロップ オーバーレイ ==================== -->
+    <div id="global-drop-overlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-steam-darkest/85 backdrop-blur-sm border-4 border-dashed border-steam-accent m-3 rounded-2xl pointer-events-none">
+        <div class="text-center space-y-2 p-6">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-steam-accent/20 text-steam-accent flex items-center justify-center">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+            </div>
+            <p class="text-white font-extrabold text-lg">ドロップして新規ゲームをクイック登録</p>
+            <p class="text-slate-300 text-xs">.exe ファイルやジャケット画像からタイトル・画像を自動セットします</p>
+        </div>
+    </div>
+
+    <!-- ==================== 削除確認カスタムモーダル ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-steam-dark border border-white/15 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <h3 class="text-white font-bold text-base">ライブラリの登録削除</h3>
+            <p id="confirm-message" class="text-xs text-slate-300 leading-relaxed">本当に削除しますか？</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-bold text-slate-200 cursor-pointer">キャンセル</button>
+                <button id="btn-confirm-exec" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-bold text-white cursor-pointer">削除する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== トースト通知コンテナ ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <script>
+        // =========================================================================
+        // 定数・アプリケーション状態管理
+        // =========================================================================
+        const STORAGE_KEY = 'vn_steam_launcher_games_v1';
+        const INIT_FLAG_KEY = 'vn_steam_launcher_initialized_v1';
+        const RELAY_SERVER_URL = 'http://127.0.0.1:8765';
+
+        // 汎用ゲームエンジン実行ファイル名（親フォルダ名からタイトルを推測するための辞書）
+        const GENERIC_EXE_NAMES = new Set([
+            'game.exe', 'siglusengine.exe', 'reallive.exe', 'bgi.exe', 'ethornell.exe',
+            'cmvs32.exe', 'cmvs64.exe', 'krkr.exe', 'tvpwin32.exe', 'tvpwin64.exe',
+            'startup.exe', 'start.exe', 'launcher.exe', 'advhd.exe', 'qlie.exe',
+            'malie.exe', 'neko.exe', 'yu-ris.exe', 'yuris.exe', 'system40.exe',
+            'nscr.exe', 'onscripter.exe', 'renpy.exe', 'nw.exe'
+        ]);
+
+        let games = [];
+        let filterState = {
+            category: 'all',     // 'all' | 'commercial' | 'doujin'
+            status: 'all',       // 'all' | 'unplayed' | 'playing' | 'completed'
+            maker: 'all',
+            search: '',
+            sortBy: 'custom'     // 'custom' | 'lastPlayed' | 'playCount' | 'rating' | 'createdAt' | 'title'
+        };
+
+        let serverOnline = false;
+        let serverDropDir = '';
+        let hoveredCardId = null;      // Ctrl+V 画像貼り付け対象カードID
+        let draggedCardId = null;      // 並び替えドラッグ中のカードID
+        let globalDragCounter = 0;     // 画面全体のD&D判定カウンタ
+        let formState = {
+            category: 'commercial',
+            rating: 3,
+            image: ''
+        };
+
+        // =========================================================================
+        // 初期化処理
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadGamesFromStorage();
+            setupGlobalPasteListener();
+            setupGlobalDropListener();
+            setupModalDropzone();
+            renderAll();
+            checkServerConnection(false);
+
+            // 3秒ごとにローカル仲介サーバーへのポーリング（drop_shortcutsからの新規登録受信）
+            setInterval(() => checkServerConnection(false), 3000);
+        });
+
+        // =========================================================================
+        // ローカルストレージ保存・読み込み & 初期サンプルデータ
+        // =========================================================================
+        function loadGamesFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const initialized = localStorage.getItem(INIT_FLAG_KEY);
+
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        games = parsed;
+                        return;
+                    }
+                }
+
+                // 初回起動時のみデモ用サンプルを投入（視覚区別を確認しやすくするため）
+                if (!initialized) {
+                    games = createInitialSampleGames();
+                    saveGamesToStorage();
+                    localStorage.setItem(INIT_FLAG_KEY, '1');
+                }
+            } catch (err) {
+                console.error('Failed to load games from localStorage:', err);
+                games = [];
+            }
+        }
+
+        function saveGamesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+            } catch (err) {
+                console.error('Failed to save to localStorage:', err);
+                showToast('保存容量の上限に達しました。不要なデータを削除するかJSONバックアップを取ってください。', 'error');
+            }
+        }
+
+        function createInitialSampleGames() {
+            const now = new Date();
+            const yesterday = new Date(now.getTime() - 86400000).toISOString();
+            const lastWeek = new Date(now.getTime() - 86400000 * 7).toISOString();
+
+            return [
+                {
+                    id: 'sample-1',
+                    title: 'サクラノ詩 -櫻の森の上を舞う-',
+                    exePath: 'D:\\Games\\Makura\\SakuraNoUta\\SiglusEngine.exe',
+                    args: '',
+                    workDir: 'D:\\Games\\Makura\\SakuraNoUta',
+                    category: 'commercial',
+                    maker: '枕',
+                    status: 'completed',
+                    rating: 5,
+                    playCount: 24,
+                    lastPlayed: yesterday,
+                    createdAt: lastWeek,
+                    order: 0,
+                    image: createSampleSvgDataUri('サクラノ詩', '枕 / COMMERCIAL', '#0ea5e9', '#1e3a8a', 400, 600)
+                },
+                {
+                    id: 'sample-2',
+                    title: '星空のメモリア -Wish upon a shooting star-',
+                    exePath: 'D:\\Games\\Favorite\\Hoshimemo\\Hoshimemo.exe',
+                    args: '',
+                    workDir: 'D:\\Games\\Favorite\\Hoshimemo',
+                    category: 'commercial',
+                    maker: 'FAVORITE',
+                    status: 'playing',
+                    rating: 4,
+                    playCount: 9,
+                    lastPlayed: lastWeek,
+                    createdAt: lastWeek,
+                    order: 1,
+                    image: createSampleSvgDataUri('星空のメモリア', 'FAVORITE / COMMERCIAL', '#6366f1', '#1e1b4b', 400, 600)
+                },
+                {
+                    id: 'sample-3',
+                    title: '星屑のノクターン (同人パッケージ例)',
+                    exePath: 'D:\\Doujin\\StardustCircle\\Game.exe',
+                    args: '',
+                    workDir: 'D:\\Doujin\\StardustCircle',
+                    category: 'doujin',
+                    maker: 'サークル星屑亭',
+                    status: 'unplayed',
+                    rating: 4,
+                    playCount: 0,
+                    lastPlayed: null,
+                    createdAt: now.toISOString(),
+                    order: 2,
+                    image: createSampleSvgDataUri('星屑のノクターン', 'サークル星屑亭 (16:9 パッケージ)', '#a855f7', '#3b0764', 640, 360)
+                }
+            ];
+        }
+
+        function createSampleSvgDataUri(title, subtitle, c1, c2, w, h) {
+            const safeTitle = escapeXml(title);
+            const safeSub = escapeXml(subtitle);
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+                <defs>
+                    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="${c1}"/>
+                        <stop offset="100%" stop-color="${c2}"/>
+                    </linearGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#g)"/>
+                <circle cx="${w * 0.8}" cy="${h * 0.2}" r="${Math.min(w, h) * 0.35}" fill="rgba(255,255,255,0.08)"/>
+                <rect x="20" y="${h - 110}" width="${w - 40}" height="90" rx="10" fill="rgba(10,15,25,0.72)"/>
+                <text x="34" y="${h - 70}" fill="#ffffff" font-family="sans-serif" font-size="${w > 500 ? 22 : 20}" font-weight="bold">${safeTitle}</text>
+                <text x="34" y="${h - 42}" fill="#93c5fd" font-family="sans-serif" font-size="13">${safeSub}</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        // =========================================================================
+        // ローカル仲介サーバー通信 (http://127.0.0.1:8765)
+        // =========================================================================
+        async function checkServerConnection(manual = false) {
+            const btn = document.getElementById('btn-server-status');
+            const dot = document.getElementById('server-dot');
+            const text = document.getElementById('server-text');
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 2000);
+
+                // 1. /status で稼働確認と監視フォルダ(dropDir)取得
+                const statusRes = await fetch(`${RELAY_SERVER_URL}/status`, {
+                    method: 'GET',
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (statusRes.ok) {
+                    const statusData = await statusRes.json();
+                    const wasOffline = !serverOnline;
+                    serverOnline = true;
+                    serverDropDir = statusData.dropDir || '';
+
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+                    text.textContent = 'サーバー接続中';
+                    text.className = 'text-emerald-300 font-semibold';
+                    if (serverDropDir) {
+                        btn.title = `サーバー接続中 (クリックで監視フォルダパスをコピー)\n監視先: ${serverDropDir}`;
+                    }
+
+                    // 2. /pending からショートカット解析済みキューを取得
+                    const pendingRes = await fetch(`${RELAY_SERVER_URL}/pending`, { method: 'GET' });
+                    let addedCount = 0;
+                    if (pendingRes.ok) {
+                        const incoming = await pendingRes.json();
+                        if (Array.isArray(incoming) && incoming.length > 0) {
+                            addedCount = mergeIncomingGames(incoming);
+                        }
+                    }
+
+                    if (manual) {
+                        if (serverDropDir) {
+                            copyTextToClipboard(serverDropDir);
+                        }
+                        if (addedCount === 0) {
+                            showToast(
+                                serverDropDir
+                                    ? `同期完了（新規なし） / 監視フォルダパスをコピーしました: ${serverDropDir}`
+                                    : '仲介サーバーと同期しました（新規データなし）',
+                                'success'
+                            );
+                        }
+                    } else if (wasOffline) {
+                        showToast('ローカル仲介サーバー (127.0.0.1:8765) に接続しました', 'success');
+                    }
+                    return;
+                }
+            } catch (err) {
+                // 未接続時は静かにローカルモードへフォールバック
+            }
+
+            serverOnline = false;
+            serverDropDir = '';
+            dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+            text.textContent = 'ローカルモード';
+            text.className = 'text-slate-400 font-medium';
+            btn.title = 'クリックで仲介サーバーと再接続 (http://127.0.0.1:8765)';
+
+            if (manual) {
+                showToast('仲介サーバー (127.0.0.1:8765) に接続できません。Pythonスクリプトが起動しているか確認してください。', 'info');
+            }
+        }
+
+        function mergeIncomingGames(incomingList) {
+            let addedCount = 0;
+            incomingList.forEach(item => {
+                if (!item.exePath && !item.title) return;
+                // 同一exePathが既に登録されていなければ追加
+                const exists = games.some(g => g.exePath && item.exePath && g.exePath.toLowerCase() === item.exePath.toLowerCase());
+                // Python側の "商業" / "同人" および英語表記の両方に対応
+                const isDoujin = item.category === '同人' || item.category === 'doujin';
+
+                if (!exists) {
+                    games.unshift({
+                        id: item.id || generateId(),
+                        title: item.title || extractFilename(item.exePath),
+                        exePath: item.exePath || '',
+                        args: item.args || '',
+                        workDir: item.workDir || extractDirname(item.exePath),
+                        category: isDoujin ? 'doujin' : 'commercial',
+                        maker: item.maker || '',
+                        status: item.status || 'unplayed',
+                        rating: Number(item.rating) || 3,
+                        playCount: Number(item.playCount) || 0,
+                        lastPlayed: item.lastPlayed || null,
+                        createdAt: item.createdAt || new Date().toISOString(),
+                        order: -addedCount,
+                        image: item.image || ''
+                    });
+                    addedCount++;
+                }
+            });
+
+            if (addedCount > 0) {
+                normalizeOrder();
+                saveGamesToStorage();
+                renderAll();
+                showToast(`ショートカットから ${addedCount} 件のゲームを自動登録しました！`, 'success');
+            }
+            return addedCount;
+        }
+
+        // ゲーム起動リクエスト送信 ＆ プレイ統計自動更新
+        async function launchGame(id, event) {
+            if (event) event.stopPropagation();
+            const game = games.find(g => g.id === id);
+            if (!game) return;
+
+            // 1. 起動回数 +1 と最終プレイ日時を現在時刻へ自動更新
+            game.playCount = (Number(game.playCount) || 0) + 1;
+            game.lastPlayed = new Date().toISOString();
+            if (game.status === 'unplayed') {
+                game.status = 'playing'; // 未プレイなら自動的に攻略中へ
+            }
+            saveGamesToStorage();
+            renderAll();
+
+            // 2. 仲介サーバーへ起動リクエスト送信（Python側の exePath / path 両対応）
+            const payload = {
+                id: game.id,
+                title: game.title,
+                exePath: game.exePath,
+                path: game.exePath,
+                args: game.args || '',
+                workDir: game.workDir || extractDirname(game.exePath)
+            };
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+                const res = await fetch(`${RELAY_SERVER_URL}/launch`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (res.ok) {
+                    showToast(`「${game.title}」を起動しました (計 ${game.playCount} 回)`, 'success');
+                } else {
+                    let errMsg = `ステータス ${res.status}`;
+                    try {
+                        const errJson = await res.json();
+                        if (errJson && errJson.error) errMsg = errJson.error;
+                    } catch (_) {}
+                    showToast(`起動エラー: ${errMsg}`, 'error');
+                }
+            } catch (err) {
+                showToast(`「${game.title}」のプレイ記録を更新しました（※仲介サーバー未接続のため実プロセス起動はスキップ）`, 'info');
+            }
+        }
+
+        // =========================================================================
+        // レンダリング（グリッド・カード・統計・サジェスト）
+        // =========================================================================
+        function renderAll() {
+            updateCategoryCounts();
+            updateMakerOptions();
+            renderGameGrid();
+        }
+
+        function updateCategoryCounts() {
+            const total = games.length;
+            const commercial = games.filter(g => g.category !== 'doujin').length;
+            const doujin = games.filter(g => g.category === 'doujin').length;
+
+            document.getElementById('count-all').textContent = total;
+            document.getElementById('count-commercial').textContent = commercial;
+            document.getElementById('count-doujin').textContent = doujin;
+        }
+
+        function updateMakerOptions() {
+            const makers = Array.from(new Set(
+                games.map(g => (g.maker || '').trim()).filter(Boolean)
+            )).sort((a, b) => a.localeCompare(b, 'ja'));
+
+            // フィルター用セレクトボックス更新
+            const filterSelect = document.getElementById('filter-maker');
+            const prevVal = filterSelect.value;
+            filterSelect.innerHTML = '<option value="all">すべて</option>';
+            makers.forEach(maker => {
+                const opt = document.createElement('option');
+                opt.value = maker;
+                opt.textContent = maker;
+                filterSelect.appendChild(opt);
+            });
+            if (makers.includes(prevVal)) {
+                filterSelect.value = prevVal;
+            } else {
+                filterSelect.value = 'all';
+                filterState.maker = 'all';
+            }
+
+            // 編集モーダル用 datalist サジェスト更新
+            const datalist = document.getElementById('maker-suggestions');
+            datalist.innerHTML = '';
+            makers.forEach(maker => {
+                const opt = document.createElement('option');
+                opt.value = maker;
+                datalist.appendChild(opt);
+            });
+        }
+
+        function getFilteredAndSortedGames() {
+            const kw = filterState.search.trim().toLowerCase();
+
+            const filtered = games.filter(g => {
+                const isDoujin = g.category === 'doujin';
+                if (filterState.category === 'commercial' && isDoujin) return false;
+                if (filterState.category === 'doujin' && !isDoujin) return false;
+
+                if (filterState.status !== 'all' && (g.status || 'unplayed') !== filterState.status) {
+                    return false;
+                }
+
+                if (filterState.maker !== 'all' && (g.maker || '').trim() !== filterState.maker) {
+                    return false;
+                }
+
+                if (kw) {
+                    const titleMatch = (g.title || '').toLowerCase().includes(kw);
+                    const makerMatch = (g.maker || '').toLowerCase().includes(kw);
+                    if (!titleMatch && !makerMatch) return false;
+                }
+
+                return true;
+            });
+
+            const sorted = [...filtered];
+            switch (filterState.sortBy) {
+                case 'lastPlayed':
+                    sorted.sort((a, b) => {
+                        const ta = a.lastPlayed ? new Date(a.lastPlayed).getTime() : 0;
+                        const tb = b.lastPlayed ? new Date(b.lastPlayed).getTime() : 0;
+                        return tb - ta;
+                    });
+                    break;
+                case 'playCount':
+                    sorted.sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0));
+                    break;
+                case 'rating':
+                    sorted.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+                    break;
+                case 'createdAt':
+                    sorted.sort((a, b) => {
+                        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                        return tb - ta;
+                    });
+                    break;
+                case 'title':
+                    sorted.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ja'));
+                    break;
+                case 'custom':
+                default:
+                    sorted.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+                    break;
+            }
+
+            return sorted;
+        }
+
+        function renderGameGrid() {
+            const grid = document.getElementById('game-grid');
+            const emptyState = document.getElementById('empty-state');
+            const list = getFilteredAndSortedGames();
+
+            // 条件クリアボタンの表示制御
+            const isFiltered = filterState.category !== 'all' ||
+                filterState.status !== 'all' ||
+                filterState.maker !== 'all' ||
+                filterState.search.trim() !== '';
+            document.getElementById('btn-reset-filters').classList.toggle('hidden', !isFiltered);
+
+            if (list.length === 0 && games.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            if (list.length === 0 && games.length > 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            const isCustomSort = filterState.sortBy === 'custom';
+            let html = list.map(game => createGameCardHtml(game, isCustomSort)).join('');
+
+            // グリッド末尾に「＋ ゲームを追加」クイックカードを追加
+            html += `
+                <div onclick="openEditModal()"
+                    class="aspect-[2/3] rounded-xl border-2 border-dashed border-white/15 hover:border-steam-accent/70 bg-steam-dark/40 hover:bg-steam-base/50 flex flex-col items-center justify-center p-4 text-center cursor-pointer transition group select-none">
+                    <div class="w-12 h-12 rounded-full bg-white/5 group-hover:bg-steam-accent/20 text-slate-400 group-hover:text-steam-accent flex items-center justify-center mb-3 transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-300 group-hover:text-white transition">＋ ゲームを追加</span>
+                    <span class="text-[10px] text-slate-500 mt-1">クリック / D&D / Ctrl+V</span>
+                </div>
+            `;
+
+            grid.innerHTML = html;
+        }
+
+        function createGameCardHtml(game, isCustomSort) {
+            const isDoujin = game.category === 'doujin';
+            const statusInfo = getStatusBadgeInfo(game.status);
+            const starsHtml = renderStarsStatic(game.rating || 0);
+            const lastPlayedText = game.lastPlayed ? formatRelativeDate(game.lastPlayed) : '未プレイ';
+            const playCount = Number(game.playCount) || 0;
+
+            // 商業 vs 同人 のジャケット表示切り替え（外枠はどちらも aspect-[2/3] で完全統一）
+            let artworkHtml = '';
+            if (game.image) {
+                if (isDoujin) {
+                    // 同人区分：同じ2:3枠内で約80%に縮小し、余白と薄いフレーム枠を持たせる（横長画像も綺麗に収まる）
+                    artworkHtml = `
+                        <div class="w-full h-full doujin-backdrop flex items-center justify-center p-4 sm:p-5">
+                            <div class="w-[82%] max-h-[80%] rounded-lg border border-purple-300/25 bg-black/60 shadow-xl overflow-hidden flex items-center justify-center">
+                                <img src="${escapeAttr(game.image)}" alt="${escapeAttr(game.title)}" loading="lazy"
+                                    class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105">
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // 商業区分：カード枠いっぱいに縦長フルサイズ表示
+                    artworkHtml = `
+                        <img src="${escapeAttr(game.image)}" alt="${escapeAttr(game.title)}" loading="lazy"
+                            class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                    `;
+                }
+            } else {
+                // 画像未設定時のフォールバックカバー
+                const initialChar = (game.title || '?').charAt(0).toUpperCase();
+                if (isDoujin) {
+                    artworkHtml = `
+                        <div class="w-full h-full doujin-backdrop flex items-center justify-center p-5">
+                            <div class="w-[82%] aspect-[4/3] rounded-lg border border-dashed border-purple-400/35 bg-purple-950/30 flex flex-col items-center justify-center p-3 text-center">
+                                <span class="text-2xl font-extrabold text-purple-300/70">${escapeHtml(initialChar)}</span>
+                                <span class="text-[10px] text-purple-200/60 mt-1 line-clamp-2">${escapeHtml(game.title)}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    artworkHtml = `
+                        <div class="w-full h-full bg-gradient-to-br from-steam-base via-steam-dark to-steam-darkest flex flex-col items-center justify-center p-4 text-center">
+                            <span class="text-4xl font-extrabold text-steam-accent/30 mb-2">${escapeHtml(initialChar)}</span>
+                            <span class="text-xs font-bold text-slate-300 line-clamp-3">${escapeHtml(game.title)}</span>
+                        </div>
+                    `;
+                }
+            }
+
+            return `
+                <div class="game-card group relative aspect-[2/3] rounded-xl bg-steam-darkest border ${isDoujin ? 'border-purple-400/20' : 'border-white/10'} overflow-hidden cursor-pointer select-none shadow-lg"
+                    data-game-id="${escapeAttr(game.id)}"
+                    draggable="${isCustomSort ? 'true' : 'false'}"
+                    onclick="launchGame('${escapeAttr(game.id)}', event)"
+                    onmouseenter="hoveredCardId = '${escapeAttr(game.id)}'"
+                    onmouseleave="if(hoveredCardId === '${escapeAttr(game.id)}') hoveredCardId = null"
+                    ondragstart="handleCardDragStart(event, '${escapeAttr(game.id)}')"
+                    ondragover="handleCardDragOver(event, '${escapeAttr(game.id)}')"
+                    ondragleave="handleCardDragLeave(event)"
+                    ondrop="handleCardDrop(event, '${escapeAttr(game.id)}')"
+                    ondragend="handleCardDragEnd(event)">
+
+                    <!-- ジャケットアート層 -->
+                    <div class="absolute inset-0">
+                        ${artworkHtml}
+                    </div>
+
+                    <!-- Steam風斜め光沢 -->
+                    <div class="card-sheen absolute inset-0 pointer-events-none"></div>
+
+                    <!-- 上部バッジバー（区分・プレイ状況・編集ボタン） -->
+                    <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 z-10">
+                        <div class="flex items-center gap-1 flex-wrap">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold tracking-wide shadow backdrop-blur-md ${isDoujin ? 'bg-purple-600/85 text-white border border-purple-300/30' : 'bg-sky-600/85 text-white border border-sky-300/30'}">
+                                ${isDoujin ? '同人' : '商業'}
+                            </span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shadow backdrop-blur-md ${statusInfo.cls}">
+                                ${statusInfo.label}
+                            </span>
+                        </div>
+
+                        <!-- 編集ボタン -->
+                        <button type="button" onclick="openEditModal('${escapeAttr(game.id)}', event)" title="情報を編集"
+                            class="w-7 h-7 rounded-lg bg-black/70 hover:bg-steam-accent text-slate-200 hover:text-steam-darkest border border-white/15 flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition shadow cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- 中央ホバー時：Steam風グリーンPLAYボタン -->
+                    <div class="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                        <div class="px-4 py-2 rounded-full bg-gradient-to-r from-steam-green to-emerald-500 text-white font-extrabold text-xs tracking-wider shadow-xl shadow-black/60 flex items-center gap-1.5 transform scale-90 group-hover:scale-100 transition-transform">
+                            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <span>PLAY</span>
+                        </div>
+                    </div>
+
+                    <!-- 下部グラデーション＆メタ情報フッター -->
+                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent pt-10 pb-2.5 px-2.5 pointer-events-none">
+                        <div class="text-[10px] text-steam-accent/90 font-semibold truncate">
+                            ${escapeHtml(game.maker || (isDoujin ? '同人サークル' : 'ブランド未設定'))}
+                        </div>
+                        <h3 class="text-white font-bold text-xs sm:text-[13px] leading-snug line-clamp-2 mt-0.5 drop-shadow">
+                            ${escapeHtml(game.title)}
+                        </h3>
+                        <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-white/10 text-[10px] text-slate-300">
+                            <div class="flex items-center text-amber-400 tracking-tighter">
+                                ${starsHtml}
+                            </div>
+                            <div class="flex items-center gap-1.5 text-slate-400">
+                                <span>${playCount}回</span>
+                                <span>•</span>
+                                <span>${escapeHtml(lastPlayedText)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getStatusBadgeInfo(status) {
+            switch (status) {
+                case 'playing':
+                    return { label: '攻略中', cls: 'bg-amber-500/85 text-steam-darkest' };
+                case 'completed':
+                    return { label: 'クリア済', cls: 'bg-emerald-500/85 text-steam-darkest' };
+                case 'unplayed':
+                default:
+                    return { label: '未プレイ', cls: 'bg-slate-700/85 text-slate-200 border border-white/10' };
+            }
+        }
+
+        function renderStarsStatic(rating) {
+            const r = Math.max(0, Math.min(5, Number(rating) || 0));
+            let s = '';
+            for (let i = 1; i <= 5; i++) {
+                s += i <= r ? '★' : '<span class="text-slate-600">★</span>';
+            }
+            return s;
+        }
+
+        // =========================================================================
+        // フィルター＆ソート操作
+        // =========================================================================
+        function setCategoryFilter(cat) {
+            filterState.category = cat;
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                const isActive = btn.dataset.catTab === cat;
+                if (isActive) {
+                    btn.className = 'cat-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 bg-steam-light text-white shadow cursor-pointer';
+                } else {
+                    btn.className = 'cat-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white cursor-pointer';
+                }
+            });
+            renderGameGrid();
+        }
+
+        function handleFilterChange() {
+            const searchInput = document.getElementById('search-input');
+            filterState.search = searchInput.value;
+            filterState.status = document.getElementById('filter-status').value;
+            filterState.maker = document.getElementById('filter-maker').value;
+
+            document.getElementById('btn-clear-search').classList.toggle('hidden', !filterState.search);
+            renderGameGrid();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            handleFilterChange();
+        }
+
+        function handleSortChange() {
+            filterState.sortBy = document.getElementById('sort-select').value;
+            renderGameGrid();
+        }
+
+        function resetFilters() {
+            filterState.category = 'all';
+            filterState.status = 'all';
+            filterState.maker = 'all';
+            filterState.search = '';
+
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-status').value = 'all';
+            document.getElementById('filter-maker').value = 'all';
+            document.getElementById('btn-clear-search').classList.add('hidden');
+            setCategoryFilter('all');
+        }
+
+        // =========================================================================
+        // 登録・編集モーダル制御 & スマートパス自動推測
+        // =========================================================================
+        function openEditModal(gameId = null, event = null, prefill = null) {
+            if (event) event.stopPropagation();
+
+            const modal = document.getElementById('edit-modal');
+            const titleEl = document.getElementById('modal-title');
+            const deleteBtn = document.getElementById('btn-delete-game');
+            const saveNextBtn = document.getElementById('btn-save-and-next');
+
+            if (gameId) {
+                const game = games.find(g => g.id === gameId);
+                if (!game) return;
+
+                titleEl.textContent = 'ゲーム情報の編集';
+                deleteBtn.classList.remove('hidden');
+                saveNextBtn.classList.add('hidden');
+
+                document.getElementById('field-id').value = game.id;
+                document.getElementById('field-title').value = game.title || '';
+                document.getElementById('field-maker').value = game.maker || '';
+                document.getElementById('field-exe').value = game.exePath || '';
+                document.getElementById('field-args').value = game.args || '';
+                document.getElementById('field-workdir').value = game.workDir || '';
+                document.getElementById('field-status').value = game.status || 'unplayed';
+                document.getElementById('field-playcount').value = Number(game.playCount) || 0;
+                document.getElementById('field-image-url').value = game.image || '';
+
+                document.getElementById('display-last-played').textContent = game.lastPlayed ? formatFullDate(game.lastPlayed) : '未プレイ';
+                document.getElementById('display-created-at').textContent = game.createdAt ? formatShortDate(game.createdAt) : '-';
+
+                formState.category = game.category === 'doujin' ? 'doujin' : 'commercial';
+                formState.rating = Number(game.rating) || 3;
+                formState.image = game.image || '';
+            } else {
+                titleEl.textContent = '新規ノベルゲームの登録';
+                deleteBtn.classList.add('hidden');
+                saveNextBtn.classList.remove('hidden');
+
+                document.getElementById('field-id').value = '';
+                document.getElementById('field-title').value = prefill?.title || '';
+                document.getElementById('field-maker').value = prefill?.maker || '';
+                document.getElementById('field-exe').value = prefill?.exePath || '';
+                document.getElementById('field-args').value = prefill?.args || '';
+                document.getElementById('field-workdir').value = prefill?.workDir || '';
+                document.getElementById('field-status').value = 'unplayed';
+                document.getElementById('field-playcount').value = 0;
+                document.getElementById('field-image-url').value = prefill?.image || '';
+
+                document.getElementById('display-last-played').textContent = '未プレイ';
+                document.getElementById('display-created-at').textContent = formatShortDate(new Date().toISOString());
+
+                formState.category = prefill?.category || 'commercial';
+                formState.rating = 3;
+                formState.image = prefill?.image || '';
+            }
+
+            setFormCategory(formState.category);
+            renderStarRatingInput();
+            updateModalImagePreview();
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            setTimeout(() => {
+                const titleInput = document.getElementById('field-title');
+                if (!titleInput.value) titleInput.focus();
+            }, 50);
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setFormCategory(cat) {
+            formState.category = cat === 'doujin' ? 'doujin' : 'commercial';
+            const btnComm = document.getElementById('btn-cat-commercial');
+            const btnDouj = document.getElementById('btn-cat-doujin');
+
+            if (formState.category === 'commercial') {
+                btnComm.className = 'py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition bg-sky-500/20 text-sky-300 border border-sky-400/50 cursor-pointer';
+                btnDouj.className = 'py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition text-slate-400 hover:text-white border border-transparent cursor-pointer';
+            } else {
+                btnComm.className = 'py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition text-slate-400 hover:text-white border border-transparent cursor-pointer';
+                btnDouj.className = 'py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition bg-purple-500/20 text-purple-300 border border-purple-400/50 cursor-pointer';
+            }
+
+            updateModalImagePreview();
+        }
+
+        function renderStarRatingInput() {
+            const container = document.getElementById('star-rating-input');
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                const active = i <= formState.rating;
+                html += `
+                    <button type="button" onclick="setFormRating(${i})"
+                        class="text-lg leading-none transition transform hover:scale-110 cursor-pointer ${active ? 'text-amber-400' : 'text-slate-600 hover:text-amber-200'}">
+                        ★
+                    </button>
+                `;
+            }
+            html += `<span class="ml-auto text-[11px] font-bold text-slate-400">${formState.rating} / 5</span>`;
+            container.innerHTML = html;
+        }
+
+        function setFormRating(val) {
+            formState.rating = val;
+            renderStarRatingInput();
+        }
+
+        function updateModalImagePreview() {
+            const imgComm = document.getElementById('preview-img-commercial');
+            const wrapDouj = document.getElementById('preview-wrapper-doujin');
+            const imgDouj = document.getElementById('preview-img-doujin');
+            const placeholder = document.getElementById('preview-placeholder');
+
+            if (!formState.image) {
+                imgComm.classList.add('hidden');
+                wrapDouj.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                return;
+            }
+
+            placeholder.classList.add('hidden');
+            if (formState.category === 'doujin') {
+                imgComm.classList.add('hidden');
+                wrapDouj.classList.remove('hidden');
+                imgDouj.src = formState.image;
+            } else {
+                wrapDouj.classList.add('hidden');
+                imgComm.classList.remove('hidden');
+                imgComm.src = formState.image;
+            }
+        }
+
+        function handleImageUrlInput(val) {
+            formState.image = val.trim();
+            updateModalImagePreview();
+        }
+
+        function clearModalImage() {
+            formState.image = '';
+            document.getElementById('field-image-url').value = '';
+            document.getElementById('modal-file-input').value = '';
+            updateModalImagePreview();
+        }
+
+        // .exe パス入力時のスマート自動補完（引用符除去・作業Dir設定・親フォルダからのタイトル推測）
+        function handleExePathInput(rawVal) {
+            const cleaned = rawVal.trim().replace(/^["']+|["']+$/g, '');
+            if (cleaned !== rawVal) {
+                document.getElementById('field-exe').value = cleaned;
+            }
+
+            const guessed = guessMetadataFromExePath(cleaned);
+            const workDirInput = document.getElementById('field-workdir');
+            const titleInput = document.getElementById('field-title');
+            const makerInput = document.getElementById('field-maker');
+
+            if (guessed.workDir && !workDirInput.value.trim()) {
+                workDirInput.value = guessed.workDir;
+            }
+            if (guessed.title && !titleInput.value.trim()) {
+                titleInput.value = guessed.title;
+            }
+            if (guessed.maker && !makerInput.value.trim()) {
+                makerInput.value = guessed.maker;
+            }
+        }
+
+        function guessMetadataFromExePath(exePath) {
+            if (!exePath) return { title: '', workDir: '', maker: '' };
+            const normalized = exePath.replace(/\//g, '\\');
+            const parts = normalized.split('\\').filter(Boolean);
+            if (parts.length === 0) return { title: '', workDir: '', maker: '' };
+
+            const fileName = parts[parts.length - 1];
+            const baseName = fileName.replace(/\.[^/.]+$/, '');
+            const dirParts = parts.slice(0, -1);
+            const workDir = dirParts.join('\\');
+
+            let title = baseName;
+            let maker = '';
+
+            // 汎用エンジン名 (SiglusEngine.exe, Game.exe 等) の場合は親フォルダ名をタイトルに採用
+            if (GENERIC_EXE_NAMES.has(fileName.toLowerCase()) && dirParts.length > 0) {
+                title = dirParts[dirParts.length - 1];
+                if (dirParts.length >= 2) {
+                    const parentCandidate = dirParts[dirParts.length - 2];
+                    if (!/^(games?|doujin|visualnovels?|vn|program files.*|users|desktop|downloads)$/i.test(parentCandidate)) {
+                        maker = parentCandidate;
+                    }
+                }
+            } else if (dirParts.length >= 2) {
+                const parentCandidate = dirParts[dirParts.length - 2];
+                if (!/^(games?|doujin|visualnovels?|vn|program files.*|users|desktop|downloads)$/i.test(parentCandidate)) {
+                    maker = parentCandidate;
+                }
+            }
+
+            // フォルダ名やファイル名に含まれる [ブランド名] タイトル 形式の抽出
+            const bracketMatch = title.match(/^[\[【](.+?)[\]】]\s*(.+)$/);
+            if (bracketMatch) {
+                if (!maker) maker = bracketMatch[1].trim();
+                title = bracketMatch[2].trim();
+            }
+
+            return { title: title.trim(), workDir, maker: maker.trim() };
+        }
+
+        function saveGameForm(event, keepOpenForNext = false) {
+            if (event) event.preventDefault();
+
+            const title = document.getElementById('field-title').value.trim();
+            if (!title) {
+                showToast('タイトルを入力してください', 'error');
+                document.getElementById('field-title').focus();
+                return;
+            }
+
+            const id = document.getElementById('field-id').value;
+            const exePath = document.getElementById('field-exe').value.trim().replace(/^["']+|["']+$/g, '');
+            const args = document.getElementById('field-args').value.trim();
+            const workDir = document.getElementById('field-workdir').value.trim() || extractDirname(exePath);
+            const maker = document.getElementById('field-maker').value.trim();
+            const status = document.getElementById('field-status').value;
+            const playCount = Math.max(0, parseInt(document.getElementById('field-playcount').value, 10) || 0);
+            const image = formState.image;
+            const category = formState.category;
+            const rating = formState.rating;
+
+            if (id) {
+                const idx = games.findIndex(g => g.id === id);
+                if (idx !== -1) {
+                    games[idx] = {
+                        ...games[idx],
+                        title,
+                        exePath,
+                        args,
+                        workDir,
+                        category,
+                        maker,
+                        status,
+                        rating,
+                        playCount,
+                        image
+                    };
+                    showToast(`「${title}」を更新しました`, 'success');
+                }
+            } else {
+                const newGame = {
+                    id: generateId(),
+                    title,
+                    exePath,
+                    args,
+                    workDir,
+                    category,
+                    maker,
+                    status,
+                    rating,
+                    playCount,
+                    lastPlayed: null,
+                    createdAt: new Date().toISOString(),
+                    order: -1,
+                    image
+                };
+                games.unshift(newGame);
+                normalizeOrder();
+                showToast(`「${title}」をライブラリに登録しました`, 'success');
+            }
+
+            saveGamesToStorage();
+            renderAll();
+
+            if (keepOpenForNext) {
+                // 区分とブランド名を引き継いで次の登録へ
+                openEditModal(null, null, { category, maker });
+            } else {
+                closeEditModal();
+            }
+        }
+
+        // 削除確認モーダル
+        function requestDeleteCurrentGame() {
+            const id = document.getElementById('field-id').value;
+            const game = games.find(g => g.id === id);
+            if (!game) return;
+
+            document.getElementById('confirm-message').textContent =
+                `「${game.title}」をライブラリから削除しますか？（PC内のゲーム本体ファイルは削除されません）`;
+            const execBtn = document.getElementById('btn-confirm-exec');
+            execBtn.onclick = () => {
+                games = games.filter(g => g.id !== id);
+                normalizeOrder();
+                saveGamesToStorage();
+                renderAll();
+                closeConfirmModal();
+                closeEditModal();
+                showToast(`「${game.title}」を削除しました`, 'info');
+            };
+
+            const cModal = document.getElementById('confirm-modal');
+            cModal.classList.remove('hidden');
+            cModal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const cModal = document.getElementById('confirm-modal');
+            cModal.classList.add('hidden');
+            cModal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // 画像最適化（リサイズ・WebP/JPEG圧縮）＆ D&D / Ctrl+V ハンドラ
+        // =========================================================================
+        function optimizeImageFile(file) {
+            return new Promise((resolve, reject) => {
+                if (!file || !file.type.startsWith('image/')) {
+                    reject(new Error('画像ファイルではありません'));
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const MAX_DIM = 720;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > MAX_DIM || h > MAX_DIM) {
+                            if (w >= h) {
+                                h = Math.round((h * MAX_DIM) / w);
+                                w = MAX_DIM;
+                            } else {
+                                w = Math.round((w * MAX_DIM) / h);
+                                h = MAX_DIM;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        // WebP優先、非対応環境はJPEGへフォールバック
+                        let dataUrl = canvas.toDataURL('image/webp', 0.84);
+                        if (!dataUrl.startsWith('data:image/webp')) {
+                            dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        }
+                        resolve(dataUrl);
+                    };
+                    img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleModalFileSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                const optimized = await optimizeImageFile(file);
+                formState.image = optimized;
+                document.getElementById('field-image-url').value = optimized;
+                updateModalImagePreview();
+                showToast('ジャケット画像を最適化してセットしました', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function setupModalDropzone() {
+            const zone = document.getElementById('modal-image-dropzone');
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                zone.classList.add('border-steam-accent', 'bg-steam-base/50');
+            });
+            zone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                zone.classList.remove('border-steam-accent', 'bg-steam-base/50');
+            });
+            zone.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                zone.classList.remove('border-steam-accent', 'bg-steam-base/50');
+                const file = e.dataTransfer?.files?.[0];
+                if (file && file.type.startsWith('image/')) {
+                    try {
+                        const optimized = await optimizeImageFile(file);
+                        formState.image = optimized;
+                        document.getElementById('field-image-url').value = optimized;
+                        updateModalImagePreview();
+                        showToast('ドロップされた画像をセットしました', 'success');
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                }
+            });
+        }
+
+        // Ctrl+V グローバル貼り付け（モーダル内画像 / カード上ホバー画像差し替え / .exeパス即登録）
+        function setupGlobalPasteListener() {
+            window.addEventListener('paste', async (e) => {
+                const modalOpen = !document.getElementById('edit-modal').classList.contains('hidden');
+                const activeTag = document.activeElement?.tagName;
+                const isTypingInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+
+                // 1. クリップボードに画像データがある場合
+                const items = e.clipboardData?.items || [];
+                for (const item of items) {
+                    if (item.type.startsWith('image/')) {
+                        const file = item.getAsFile();
+                        if (!file) continue;
+
+                        if (modalOpen) {
+                            e.preventDefault();
+                            const optimized = await optimizeImageFile(file);
+                            formState.image = optimized;
+                            document.getElementById('field-image-url').value = optimized;
+                            updateModalImagePreview();
+                            showToast('クリップボードから画像を貼り付けました', 'success');
+                            return;
+                        } else if (hoveredCardId) {
+                            e.preventDefault();
+                            const optimized = await optimizeImageFile(file);
+                            const targetGame = games.find(g => g.id === hoveredCardId);
+                            if (targetGame) {
+                                targetGame.image = optimized;
+                                saveGamesToStorage();
+                                renderGameGrid();
+                                showToast(`「${targetGame.title}」のジャケット画像を更新しました`, 'success');
+                            }
+                            return;
+                        } else if (!isTypingInput) {
+                            e.preventDefault();
+                            const optimized = await optimizeImageFile(file);
+                            openEditModal(null, null, { image: optimized });
+                            showToast('クリップボード画像から新規登録画面を開きました', 'info');
+                            return;
+                        }
+                    }
+                }
+
+                // 2. テキスト入力欄以外で .exe パスが貼り付けられた場合 -> 即座に新規登録モーダルを開く
+                if (!modalOpen && !isTypingInput) {
+                    const text = (e.clipboardData?.getData('text') || '').trim().replace(/^["']+|["']+$/g, '');
+                    if (/\.exe$/i.test(text) || /^[a-zA-Z]:\\/.test(text)) {
+                        e.preventDefault();
+                        const guessed = guessMetadataFromExePath(text);
+                        openEditModal(null, null, {
+                            exePath: text,
+                            title: guessed.title,
+                            workDir: guessed.workDir,
+                            maker: guessed.maker
+                        });
+                        showToast('貼り付けられたパスから登録情報を自動入力しました', 'success');
+                    }
+                }
+            });
+        }
+
+        // 画面全体へのファイルドラッグ＆ドロップ（.exe や画像からクイック新規登録）
+        function setupGlobalDropListener() {
+            const overlay = document.getElementById('global-drop-overlay');
+
+            window.addEventListener('dragenter', (e) => {
+                if (draggedCardId) return; // カード並び替え中は無視
+                if (e.dataTransfer?.types?.includes('Files')) {
+                    globalDragCounter++;
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                }
+            });
+
+            window.addEventListener('dragleave', (e) => {
+                if (draggedCardId) return;
+                globalDragCounter = Math.max(0, globalDragCounter - 1);
+                if (globalDragCounter === 0) {
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                }
+            });
+
+            window.addEventListener('dragover', (e) => {
+                if (!draggedCardId && e.dataTransfer?.types?.includes('Files')) {
+                    e.preventDefault();
+                }
+            });
+
+            window.addEventListener('drop', async (e) => {
+                globalDragCounter = 0;
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+
+                if (draggedCardId) return;
+                const files = Array.from(e.dataTransfer?.files || []);
+                if (files.length === 0) return;
+
+                // カード上へのドロップは handleCardDrop で処理済みのためスキップ
+                if (e.target.closest('.game-card') || e.target.closest('#modal-image-dropzone')) return;
+
+                e.preventDefault();
+                let prefill = {};
+                for (const file of files) {
+                    if (file.type.startsWith('image/')) {
+                        prefill.image = await optimizeImageFile(file);
+                    } else if (file.name.toLowerCase().endsWith('.exe')) {
+                        const rawName = file.name.replace(/\.exe$/i, '');
+                        prefill.title = rawName;
+                        if (file.path) {
+                            prefill.exePath = file.path;
+                            const guessed = guessMetadataFromExePath(file.path);
+                            prefill.title = guessed.title || rawName;
+                            prefill.workDir = guessed.workDir;
+                            prefill.maker = guessed.maker;
+                        }
+                    }
+                }
+                openEditModal(null, null, prefill);
+                showToast('ドロップされたファイルから登録画面を開きました', 'info');
+            });
+        }
+
+        // =========================================================================
+        // カードのドラッグ＆ドロップ（自由並び替え ＋ カード上への画像ドロップ即時差し替え）
+        // =========================================================================
+        function handleCardDragStart(event, gameId) {
+            if (filterState.sortBy !== 'custom') {
+                event.preventDefault();
+                return;
+            }
+            draggedCardId = gameId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', gameId);
+            event.currentTarget.classList.add('dragging');
+        }
+
+        function handleCardDragOver(event, targetGameId) {
+            event.preventDefault();
+            const cardEl = event.currentTarget;
+
+            if (draggedCardId && draggedCardId !== targetGameId) {
+                cardEl.classList.add('drag-over-reorder');
+            } else if (!draggedCardId && event.dataTransfer?.types?.includes('Files')) {
+                cardEl.classList.add('drag-over-file');
+            }
+        }
+
+        function handleCardDragLeave(event) {
+            event.currentTarget.classList.remove('drag-over-reorder', 'drag-over-file');
+        }
+
+        async function handleCardDrop(event, targetGameId) {
+            event.preventDefault();
+            event.stopPropagation();
+            const cardEl = event.currentTarget;
+            cardEl.classList.remove('drag-over-reorder', 'drag-over-file');
+
+            // 1. ローカル画像ファイルのドロップ -> そのカードのジャケットを即時差し替え
+            const files = event.dataTransfer?.files;
+            if (!draggedCardId && files && files.length > 0) {
+                const file = files[0];
+                if (file.type.startsWith('image/')) {
+                    try {
+                        const optimized = await optimizeImageFile(file);
+                        const targetGame = games.find(g => g.id === targetGameId);
+                        if (targetGame) {
+                            targetGame.image = optimized;
+                            saveGamesToStorage();
+                            renderGameGrid();
+                            showToast(`「${targetGame.title}」のジャケット画像を更新しました`, 'success');
+                        }
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                }
+                return;
+            }
+
+            // 2. カード同士のドラッグ＆ドロップ -> カスタム順序の入れ替え
+            if (draggedCardId && draggedCardId !== targetGameId && filterState.sortBy === 'custom') {
+                const sorted = getFilteredAndSortedGames();
+                const fromIdx = sorted.findIndex(g => g.id === draggedCardId);
+                const toIdx = sorted.findIndex(g => g.id === targetGameId);
+
+                if (fromIdx !== -1 && toIdx !== -1) {
+                    const [moved] = sorted.splice(fromIdx, 1);
+                    sorted.splice(toIdx, 0, moved);
+
+                    sorted.forEach((g, idx) => {
+                        const master = games.find(m => m.id === g.id);
+                        if (master) master.order = idx;
+                    });
+                    normalizeOrder();
+                    saveGamesToStorage();
+                    renderGameGrid();
+                }
+            }
+        }
+
+        function handleCardDragEnd(event) {
+            draggedCardId = null;
+            document.querySelectorAll('.game-card').forEach(el => {
+                el.classList.remove('dragging', 'drag-over-reorder', 'drag-over-file');
+            });
+        }
+
+        function normalizeOrder() {
+            games.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            games.forEach((g, idx) => {
+                g.order = idx;
+            });
+        }
+
+        // =========================================================================
+        // JSON エクスポート / インポート（バックアップ＆復元）
+        // =========================================================================
+        function exportData() {
+            const payload = {
+                app: 'NOVEL ARCHIVE',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                games
+            };
+            const jsonStr = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            a.href = url;
+            a.download = `novel_archive_backup_${dateStamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast(`${games.length} 件のゲームデータをJSON出力しました`, 'success');
+        }
+
+        function importData(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedList = Array.isArray(parsed) ? parsed : parsed.games;
+                    if (!Array.isArray(importedList)) {
+                        throw new Error('無効なバックアップファイル形式です');
+                    }
+
+                    // 既存データとIDまたはexePathベースでマージ・上書き更新
+                    let updatedCount = 0;
+                    let addedCount = 0;
+
+                    importedList.forEach(item => {
+                        if (!item || !item.title) return;
+                        const existingIdx = games.findIndex(g =>
+                            (item.id && g.id === item.id) ||
+                            (item.exePath && g.exePath && g.exePath.toLowerCase() === item.exePath.toLowerCase())
+                        );
+
+                        const normalizedItem = {
+                            id: item.id || generateId(),
+                            title: String(item.title),
+                            exePath: String(item.exePath || ''),
+                            args: String(item.args || ''),
+                            workDir: String(item.workDir || ''),
+                            category: (item.category === 'doujin' || item.category === '同人') ? 'doujin' : 'commercial',
+                            maker: String(item.maker || ''),
+                            status: ['unplayed', 'playing', 'completed'].includes(item.status) ? item.status : 'unplayed',
+                            rating: Math.max(1, Math.min(5, Number(item.rating) || 3)),
+                            playCount: Math.max(0, Number(item.playCount) || 0),
+                            lastPlayed: item.lastPlayed || null,
+                            createdAt: item.createdAt || new Date().toISOString(),
+                            order: typeof item.order === 'number' ? item.order : games.length + addedCount,
+                            image: String(item.image || '')
+                        };
+
+                        if (existingIdx !== -1) {
+                            games[existingIdx] = normalizedItem;
+                            updatedCount++;
+                        } else {
+                            games.push(normalizedItem);
+                            addedCount++;
+                        }
+                    });
+
+                    normalizeOrder();
+                    saveGamesToStorage();
+                    renderAll();
+                    showToast(`インポート完了: 新規 ${addedCount} 件 / 更新 ${updatedCount} 件`, 'success');
+                } catch (err) {
+                    showToast(`インポートエラー: ${err.message}`, 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // =========================================================================
+        // ユーティリティ関数
+        // =========================================================================
+        function generateId() {
+            return 'vn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+        }
+
+        function extractFilename(filePath) {
+            if (!filePath) return '名称未設定';
+            const parts = filePath.replace(/\//g, '\\').split('\\');
+            const name = parts[parts.length - 1] || '名称未設定';
+            return name.replace(/\.[^/.]+$/, '');
+        }
+
+        function extractDirname(filePath) {
+            if (!filePath) return '';
+            const normalized = filePath.replace(/\//g, '\\');
+            const idx = normalized.lastIndexOf('\\');
+            return idx > 0 ? normalized.slice(0, idx) : '';
+        }
+
+        function formatRelativeDate(isoStr) {
+            if (!isoStr) return '未プレイ';
+            const date = new Date(isoStr);
+            if (isNaN(date.getTime())) return '-';
+            const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+            if (diffSec < 60) return 'たった今';
+            if (diffSec < 3600) return `${Math.floor(diffSec / 60)}分前`;
+            if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}時間前`;
+            const diffDays = Math.floor(diffSec / 86400);
+            if (diffDays < 30) return `${diffDays}日前`;
+            return formatShortDate(isoStr);
+        }
+
+        function formatShortDate(isoStr) {
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '-';
+            return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatFullDate(isoStr) {
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '-';
+            return `${formatShortDate(isoStr)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str);
+        }
+
+        function escapeXml(str) {
+            return escapeHtml(str);
+        }
+
+        function copyTextToClipboard(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+            } catch (_) {}
+            document.body.removeChild(ta);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const borderColors = {
+                success: 'border-emerald-400/50 bg-steam-darkest/95 text-emerald-200',
+                error: 'border-red-400/50 bg-steam-darkest/95 text-red-200',
+                info: 'border-steam-accent/50 bg-steam-darkest/95 text-slate-100'
+            };
+
+            const dotColors = {
+                success: 'bg-emerald-400',
+                error: 'bg-red-400',
+                info: 'bg-steam-accent'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${borderColors[type] || borderColors.info}`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full shrink-0 ${dotColors[type] || dotColors.info}"></span>
+                <span class="leading-snug">${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+    </script>
+</body>
+</html>
